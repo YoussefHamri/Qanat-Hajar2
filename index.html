@@ -195,6 +195,11 @@ header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
       <select id="sReps"><option value="3">3 fois</option><option value="5">5 fois</option><option value="7">7 fois</option></select></label>
     <label><input type="checkbox" id="sPause"> Laisser un temps pour répéter après chaque écoute</label>
     <label><input type="checkbox" id="sBasmala"> Réciter la basmala au début</label>
+    <label>Temps d'arrêt avant que l'app l'aide :
+      <select id="sWait"><option value="3">3 s</option><option value="4">4 s</option><option value="6">6 s</option><option value="8">8 s</option></select></label>
+    <h2 style="margin-top:14px">Suivi de Hajar</h2>
+    <div class="files" id="sLog"></div>
+    <p class="note" id="sWake"></p>
     <div class="row" style="margin-top:10px"><button id="sClear">Retélécharger le son</button><button id="sReset">Remettre les étoiles à zéro</button></div>
     <p class="note">Texte : Mushaf de Médine (Complexe du Roi Fahd), via quranenc.com. Police : KFGQPC Uthmanic Script HAFS.</p>
   </div>
@@ -216,7 +221,7 @@ const FLOWER = '<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="tru
 const BALLOON = '<svg viewBox="0 0 60 100" width="76" height="120" aria-hidden="true"><ellipse cx="30" cy="32" rx="26" ry="31" fill="currentColor"/><ellipse cx="21" cy="20" rx="6" ry="9" fill="#fff" opacity=".45"/><path d="M26 62h8l-4 6z" fill="currentColor"/><path d="M30 68c-6 8 6 14 0 22s4 8 0 10" fill="none" stroke="#ffffffaa" stroke-width="1.5"/></svg>';
 const STAR = '<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.6 7.1L12 17.8 5.6 21.4l1.6-7.1L1.8 9.4 9 8.6z" fill="currentColor"/></svg>';
 
-let st = {learned: Array(N).fill(false), reps: 3, pause: true, basmala: true, rtimes: 1};
+let st = {learned: Array(N).fill(false), reps: 3, pause: true, basmala: true, rtimes: 1, wait: 4, log: {}};
 try { Object.assign(st, JSON.parse(localStorage.getItem("qanat-hajar") || "{}")); } catch (e) {}
 const save = () => { try { localStorage.setItem("qanat-hajar", JSON.stringify(st)); } catch (e) {} };
 
@@ -498,10 +503,11 @@ function tick() {
   if (pending && Date.now() - pending.t > 1500) { intervene(pending.at, "bad"); return; }
   const now = Date.now(), quiet = now - Math.max(lastMove, lastResult);
   // a block = nothing new from Chrome for 4 s (7 s before she starts), or no progress at all for 10 s
-  if (quiet > (heardAny ? 4000 : 7000) || now - lastMove > 10000) intervene(pos, "miss");
+  const w = (st.wait || 4) * 1000;
+  if (quiet > (heardAny ? w : w + 3000) || now - lastMove > w + 6000) intervene(pos, "miss");
 }
 function intervene(at, kind) {
-  stopRec(); stopAll(); recTries++;
+  stopRec(); stopAll(); recTries++; logV(recN, "fix");
   drawVerse(recN, vwords(recN).map((_, i) => i < at ? "ok" : i === at ? kind : "")); $("cText").classList.remove("cover");
   $("cLegend").classList.remove("hidden");
   $("cPill").className = "pill turn"; $("cPill").textContent = kind === "miss" ? "توقّفتِ هنا" : "انتبهي هنا";
@@ -512,7 +518,7 @@ function intervene(at, kind) {
 function finishVerse() {
   stopRec(); drawVerse(recN, E.map(() => "ok")); $("cText").classList.remove("cover");
   $("cPill").className = "pill link"; $("cPill").textContent = "أحسنتِ!";
-  st.learned[recN - 1] = true; save();
+  st.learned[recN - 1] = true; save(); logV(recN, "ok");
   $("cMsg").textContent = recN < N ? "ممتاز يا هاجر! ننتقل إلى الآية التالية" : "ما شاء الله! سمّعتِ السورة كلها";
   const at = recN;
   celebrate(() => { if (!$("recite").classList.contains("hidden") && recN === at) goNext(); });
@@ -557,9 +563,16 @@ $("sFiles").addEventListener("click", e => { const b = e.target.closest("button[
 $("sReps").addEventListener("change", e => { st.reps = +e.target.value; save(); });
 $("sPause").addEventListener("change", e => { st.pause = e.target.checked; save(); });
 $("sBasmala").addEventListener("change", e => { st.basmala = e.target.checked; save(); });
+$("sWait").addEventListener("change", e => { st.wait = +e.target.value; save(); });
+function logV(k, field) { st.log = st.log || {}; const L = st.log[k] = st.log[k] || {ok: 0, fix: 0, last: ""}; L[field]++; const d = new Date(); L.last = d.getDate() + "/" + (d.getMonth() + 1) + " " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); save(); }
+function drawLog() {
+  const L = st.log || {};
+  $("sLog").innerHTML = V.map((_, i) => { const r = L[i + 1]; return "<div><span>Verset " + (i + 1) + " " + (st.learned[i] ? "★" : "☆") + "</span><span>" + (r ? r.ok + " réussi(s), " + r.fix + " correction(s), dernier essai " + r.last : "pas encore récité") + "</span></div>"; }).join("");
+  $("sWake").textContent = "wakeLock" in navigator ? "L'écran reste allumé pendant l'utilisation de l'app." : "Ce navigateur ne peut pas empêcher l'écran de s'éteindre : allongez le délai de mise en veille dans les réglages du téléphone.";
+}
 $("sClear").addEventListener("click", async () => { try { await caches.delete(ACACHE); } catch (e) {} KEYS.forEach(k => { delete ready[k]; delete durs[k]; urls[k] = remote(k); }); $("sMsg").textContent = "Téléchargement relancé."; prepare(); });
 $("sReset").addEventListener("click", () => { st.learned = Array(N).fill(false); save(); $("sMsg").textContent = "Étoiles remises à zéro."; refresh(); });
-const toSetup = () => { stopAll(); show("setup"); drawFiles(); };
+const toSetup = () => { stopAll(); show("setup"); drawFiles(); drawLog(); $("sWait").value = String(st.wait || 4); };
 $("goSetup2").addEventListener("click", toSetup);
 addEventListener("online", prepare);
 
@@ -619,6 +632,18 @@ function burst() {
 }
 
 $("lPause").innerHTML = PAUSE + "توقّف"; $("rPause").innerHTML = PAUSE + "توقّف";
+/* ---------- keep the screen on while the app is used ---------- */
+let wake = null, idleT = null;
+async function keepAwake() {
+  if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+  if (!wake) { try { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } catch (e) { wake = null; } }
+  clearTimeout(idleT); idleT = setTimeout(() => { if (!live && au.paused && wake) { wake.release().catch(() => {}); wake = null; } }, 10 * 60 * 1000); // let it sleep after 10 min unused
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
+["pointerdown", "keydown"].forEach(t => addEventListener(t, keepAwake, {passive: true}));
+au.addEventListener("play", keepAwake);
+keepAwake();
+
 prepare(); refresh();
 }
 </script>
