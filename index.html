@@ -378,13 +378,14 @@ $("rTimes").addEventListener("click", () => { st.rtimes = TIMES[(TIMES.indexOf(s
 
 /* ---------- recite with correction (speech recognition) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const norm = w => w.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "").replace(/[ٱأإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[ءئؤ]/g, "").replace(/[^\u0621-\u064A]/g, "");
+const norm = w => w.normalize("NFC").replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u08D3-\u08FF]/g, "").replace(/[ٱأإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[ءئؤ]/g, "").replace(/[^\u0621-\u064A]/g, "");
 function lev(a, b) { const d = Array.from({length: a.length + 1}, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[a.length][b.length]; }
 const bare = w => w.replace(/[اويى]/g, "");
-const same = (a, b) => { // exact, or differs only by long-vowel letters, or one letter off in a long word
+const stem = w => w.replace(/[اويىه]+$/, ""); // Chrome may write the ending as ه، هو، ها، ا...
+const same = (a, b) => { // exact, or differs only by long vowels (ا و ي) or by the ending (ه، هو، ها، ة)
   if (!a || !b) return false; if (a === b || bare(a) === bare(b)) return true;
-  return Math.min(a.length, b.length) >= 5 && lev(a, b) <= 1;
+  const sa = stem(a), sb = stem(b); return sa.length >= 2 && (sa === sb || bare(sa) === bare(sb));
 };
 const cost = (a, b) => a === b ? 0 : same(a, b) ? 0.3 : 1;
 function align(exp, heard) { // word alignment; returns status per expected word and a score
@@ -401,7 +402,7 @@ function align(exp, heard) { // word alignment; returns status per expected word
   return {st, good: st.filter(x => x === "ok").length};
 }
 let rec = null, recN = 1, recMode = "surah", live = false, recTries = 0;
-let E = [], pos = 0, startPos = 0, committed = [], sessWords = [], sessCands = [], lastMove = 0, heardAny = false, pending = null, ticker = null, wm = [];
+let lastHeard = "", lastResult = 0, E = [], pos = 0, startPos = 0, committed = [], sessWords = [], sessCands = [], lastMove = 0, heardAny = false, pending = null, ticker = null, wm = [];
 const vwords = k => V[k - 1].split(" ");
 function drawVerse(k, st) { $("cText").innerHTML = vwords(k).map((w, i) => '<span class="w ' + (st ? st[i] : "") + '">' + w + "</span>").join(" ") + ' <span class="num">' + k + "</span>"; }
 function drawLive() { drawVerse(recN); $("cText").classList.add("cover"); } // she recites the whole verse from memory
@@ -417,7 +418,7 @@ function recite(k, mode, auto) {
 // Al-Husary recites the whole verse, then the app listens to her whole verse by itself
 function cycle() {
   stopRec(); stopAll(); const id = run;
-  drawVerse(recN); $("cText").classList.remove("cover"); $("cLegend").classList.add("hidden"); $("cHeard").textContent = "";
+  drawVerse(recN); $("cText").classList.remove("cover"); $("cLegend").classList.add("hidden");
   $("cPill").className = "pill"; $("cPill").textContent = "استمعي"; $("cMsg").textContent = "استمعي إلى الآية جيداً";
   $("cMicTxt").textContent = "توقّف";
   play(recN, id).then(() => { if (id === run) startListen(); }).catch(() => {});
@@ -449,7 +450,7 @@ function best(cands) { // Chrome on Android may repeat earlier text; keep the re
 }
 function startRec() {
   if (!SR) return;
-  stopAll(); live = true; committed = []; sessWords = []; sessCands = [[]]; pending = null; heardAny = false; lastMove = Date.now();
+  stopAll(); live = true; lastHeard = ""; lastResult = Date.now(); committed = []; sessWords = []; sessCands = [[]]; pending = null; heardAny = false; lastMove = Date.now();
   $("cLegend").classList.add("hidden");
   $("cMic").classList.add("listening"); $("cMicTxt").textContent = "أنا أسمعك... (اضغطي للتوقّف)";
   openRec();
@@ -465,8 +466,8 @@ function openRec() {
     for (let j = 0; j < e.results.length; j++) { const t = e.results[j][0].transcript.trim(); parts.push(t); all.push(t); if (!e.results[j].isFinal) fin = false; }
     const joined = all.join(" ").split(/\s+/).filter(Boolean), lastOnly = (parts[parts.length - 1] || "").split(/\s+/).filter(Boolean);
     sessCands = [joined, lastOnly];
-    $("cHeard").textContent = "سمعتُ: " + all.join(" ");
-    heardAny = true; update(fin);
+    $("cHeard").textContent = "سمع Chrome: " + all.join(" "); lastHeard = all.join(" ");
+    heardAny = true; lastResult = Date.now(); update(fin);
   };
   r.onerror = e => {
     if (r !== rec) return;
@@ -495,7 +496,9 @@ function update(final) {
 function tick() {
   if (!live) return;
   if (pending && Date.now() - pending.t > 1500) { intervene(pending.at, "bad"); return; }
-  if (Date.now() - lastMove > (heardAny || pos > startPos ? 4000 : 7000)) intervene(pos, "miss");
+  const now = Date.now(), quiet = now - Math.max(lastMove, lastResult);
+  // a block = nothing new from Chrome for 4 s (7 s before she starts), or no progress at all for 10 s
+  if (quiet > (heardAny ? 4000 : 7000) || now - lastMove > 10000) intervene(pos, "miss");
 }
 function intervene(at, kind) {
   stopRec(); stopAll(); recTries++;
@@ -503,6 +506,7 @@ function intervene(at, kind) {
   $("cLegend").classList.remove("hidden");
   $("cPill").className = "pill turn"; $("cPill").textContent = kind === "miss" ? "توقّفتِ هنا" : "انتبهي هنا";
   $("cMsg").textContent = "انتبهي إلى الكلمة الملوّنة. نسمع الآية ثم تعيدينها كاملة";
+  $("cHeard").textContent = "سمع Chrome: «" + (lastHeard || "لا شيء") + "» — الكلمة المنتظرة: «" + norm(vwords(recN)[at] || "") + "»";
   const id = run; encourage().then(() => new Promise(r => setTimeout(r, 1200))).then(() => { if (id === run && !$("recite").classList.contains("hidden")) cycle(); });
 }
 function finishVerse() {
