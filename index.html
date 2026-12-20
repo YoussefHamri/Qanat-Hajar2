@@ -85,6 +85,15 @@ header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
 .note{color:var(--muted);font-size:14px}
 .pick{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:8px 18px;border-radius:16px;background:var(--sun);color:var(--sunink);font-weight:800;cursor:pointer}
 .pick input{position:absolute;width:1px;height:1px;opacity:0}
+.w{display:inline-block;border-radius:10px;padding:0 3px;transition:background .3s}
+.w.ok{background:light-dark(#c9f2dc,#155a3a)}
+.w.bad{background:light-dark(#ffd0d0,#7a2230);text-decoration:underline wavy var(--coral)}
+.w.miss{background:light-dark(#ffe9a8,#6a5310);opacity:.85}
+.heard{font-size:16px;color:var(--muted);margin:8px 0 0;min-height:1.5em}
+.legend{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;color:#fff;font-size:15px;margin:4px 0}
+.legend span{display:inline-flex;gap:4px;align-items:center}.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.listening{animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(255,107,107,.35)}}
 .hidden{display:none!important}
 .burst{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9}
 .burst span{position:absolute;top:-40px;animation:fall 1.8s ease-in forwards}
@@ -106,6 +115,7 @@ header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
   <div class="stars" id="stars"></div>
   <div id="noaudio" class="banner hidden"><span id="naText">نحضّر صوت الآيات...</span></div>
   <button class="big sun" id="bLearn"></button>
+  <button class="big sun" id="bRecite"><svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>أسمّع وأنتِ تصحّحين؟</button>
   <button class="big" id="bReview"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M18 2v5h-5M6 22v-5h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>نراجع السورة كاملة</button>
   <button class="big" id="bTest"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>أختبر حفظي</button>
   <div class="row" style="margin-top:14px"><button class="small" id="goSetup2">إعدادات بابا</button></div>
@@ -118,8 +128,9 @@ header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
     <div class="bar"><b id="lBar"></b></div>
   </div>
   <div id="lAsk" class="hidden">
-    <p class="ask">هل حفظتِ الآية؟ اقرئيها بدون النظر</p>
-    <button class="big sun" id="lReveal">أظهري الآية</button>
+    <p class="ask">هل حفظتِ الآية؟ سمّعيها بدون النظر</p>
+    <button class="big sun" id="lRecite"><svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>سمّعي الآية</button>
+    <button class="big" id="lReveal">أظهري الآية</button>
     <div class="row hidden" id="lJudge"><button class="big" id="lAgain">نعيد</button><button class="big sun" id="lYes">نعم حفظتها!</button></div>
   </div>
   <div class="ctrl" id="lCtrl">
@@ -141,6 +152,18 @@ header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
     <button id="rRestart"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M4 3v5h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>من جديد</button>
     <button id="rTimes"></button>
   </div>
+  <button class="big" data-home>رجوع</button>
+</section>
+
+<section id="recite" class="hidden">
+  <div class="tv">
+    <div class="phase"><span class="pill" id="cPill">سمّعي</span><span id="cStep"></span></div>
+    <div class="screen"><p class="q cover" id="cText"></p><p class="heard" id="cHeard"></p></div>
+  </div>
+  <div class="legend hidden" id="cLegend"><span><i style="background:#c9f2dc"></i>صحيح</span><span><i style="background:#ffd0d0"></i>خطأ</span><span><i style="background:#ffe9a8"></i>نسيتِها</span></div>
+  <p class="ask" id="cMsg"></p>
+  <button class="big sun" id="cMic"><svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span id="cMicTxt">ابدئي التسميع</span></button>
+  <div class="row"><button class="small" id="cListen">اسمعي الآية</button><button class="small" id="cShow">أظهري الآية</button><button class="small" id="cNext">التالي</button></div>
   <button class="big" data-home>رجوع</button>
 </section>
 
@@ -246,7 +269,7 @@ function stopAll() { run++; paused = false; au.pause(); }
 function setPause(p, btn) { paused = p; if (p) au.pause(); else if (au.src && !au.ended && au.currentTime > 0) au.play().catch(() => {}); btn.innerHTML = (p ? PLAY + "تابعي" : PAUSE + "توقّف"); }
 
 /* ---------- screens ---------- */
-function show(id) { for (const s of ["home", "learn", "review", "test", "setup"]) $(s).classList.toggle("hidden", s !== id); scrollTo(0, 0); }
+function show(id) { for (const s of ["home", "learn", "review", "recite", "test", "setup"]) $(s).classList.toggle("hidden", s !== id); scrollTo(0, 0); }
 function goHome() { stopAll(); show("home"); refresh(); }
 document.querySelectorAll("[data-home]").forEach(b => b.addEventListener("click", goHome));
 const nextVerse = () => { const i = st.learned.indexOf(false); return i < 0 ? N : i + 1; };
@@ -339,6 +362,81 @@ $("bReview").addEventListener("click", () => { $("rTimes").textContent = timesLa
 $("rPause").addEventListener("click", () => setPause(!paused, $("rPause")));
 $("rRestart").addEventListener("click", review);
 $("rTimes").addEventListener("click", () => { st.rtimes = TIMES[(TIMES.indexOf(st.rtimes) + 1) % TIMES.length]; save(); $("rTimes").textContent = timesLabel(); review(); });
+
+/* ---------- recite with correction (speech recognition) ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const norm = w => w.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "").replace(/[ٱأإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[ءئؤ]/g, "").replace(/[^\u0621-\u064A]/g, "");
+function lev(a, b) { const d = Array.from({length: a.length + 1}, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[a.length][b.length]; }
+const same = (a, b) => { if (!a || !b) return false; const l = lev(a, b); return l === 0 || (Math.max(a.length, b.length) <= 3 ? l <= 1 : l / Math.max(a.length, b.length) <= 0.34); };
+const cost = (a, b) => a === b ? 0 : same(a, b) ? 0.3 : 1;
+function align(exp, heard) { // word alignment; returns status per expected word and a score
+  const E = exp.map(norm), H = heard.map(norm).filter(Boolean), n = E.length, m = H.length;
+  const D = Array.from({length: n + 1}, (_, i) => Array(m + 1).fill(0).map((_, j) => i + j));
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) D[i][j] = Math.min(D[i-1][j] + 1, D[i][j-1] + 1, D[i-1][j-1] + cost(E[i-1], H[j-1]));
+  const st = Array(n).fill("miss"); let i = n, j = m;
+  while (i > 0 && j > 0) {
+    const ok = same(E[i-1], H[j-1]);
+    if (Math.abs(D[i][j] - (D[i-1][j-1] + cost(E[i-1], H[j-1]))) < 1e-9) { st[i-1] = ok ? "ok" : "bad"; i--; j--; }
+    else if (Math.abs(D[i][j] - (D[i-1][j] + 1)) < 1e-9) { st[i-1] = "miss"; i--; }
+    else j--;
+  }
+  return {st, good: st.filter(x => x === "ok").length};
+}
+let rec = null, recN = 1, recMode = "surah", listening = false, recTries = 0;
+const vwords = k => V[k - 1].split(" ");
+function drawVerse(k, st) { $("cText").innerHTML = vwords(k).map((w, i) => '<span class="w ' + (st ? st[i] : "") + '">' + w + "</span>").join(" ") + ' <span class="num">' + k + "</span>"; }
+function recite(k, mode) {
+  stopAll(); stopRec(); recN = k; recMode = mode || recMode; recTries = 0; show("recite");
+  $("cPill").className = "pill"; $("cPill").textContent = "سمّعي"; $("cStep").textContent = "الآية " + k + " من " + N;
+  drawVerse(k); $("cText").classList.add("cover"); $("cHeard").textContent = ""; $("cLegend").classList.add("hidden");
+  $("cMsg").textContent = SR ? "اضغطي على الزر ثم اقرئي الآية " + k + " من حفظك" : "هذا المتصفح لا يستطيع سماعك. استعملي Chrome.";
+  $("cMic").disabled = !SR; $("cMicTxt").textContent = "ابدئي التسميع";
+}
+function stopRec() { if (rec) { try { rec.abort(); } catch (e) {} } rec = null; listening = false; $("cMic").classList.remove("listening"); }
+function startRec() {
+  if (!SR) return; if (listening) { try { rec.stop(); } catch (e) {} return; }
+  stopAll();
+  rec = new SR(); rec.lang = "ar-SA"; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 5;
+  let finals = [], interim = "";
+  rec.onstart = () => { listening = true; $("cMic").classList.add("listening"); $("cMicTxt").textContent = "أنا أسمعك... (اضغطي للتوقّف)"; $("cMsg").textContent = "اقرئي الآن"; $("cHeard").textContent = ""; };
+  rec.onresult = e => { interim = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) { finals = Array.from(r).map(a => a.transcript); } else interim += r[0].transcript; } $("cHeard").textContent = "سمعتُ: " + (interim || finals[0] || ""); };
+  rec.onerror = e => { listening = false; $("cMic").classList.remove("listening"); $("cMicTxt").textContent = "ابدئي التسميع";
+    $("cMsg").textContent = e.error === "not-allowed" || e.error === "service-not-allowed" ? "اسمحي باستعمال الميكروفون في Chrome ثم أعيدي" : e.error === "no-speech" ? "لم أسمع شيئاً، أعيدي بصوت أعلى" : e.error === "network" ? "التعرّف على الصوت يحتاج إلى الإنترنت" : "حدث خطأ، أعيدي"; };
+  rec.onend = () => { const was = listening; listening = false; $("cMic").classList.remove("listening"); $("cMicTxt").textContent = "ابدئي التسميع"; if (was) judge(finals.length ? finals : (interim ? [interim] : [])); };
+  try { rec.start(); } catch (e) { $("cMsg").textContent = "حدث خطأ، أعيدي"; }
+}
+function judge(alts) {
+  if (!alts.length) { $("cMsg").textContent = "لم أسمع شيئاً، أعيدي بصوت أعلى"; return; }
+  const exp = vwords(recN); let best = null, bestText = "";
+  for (const t of alts) { const r = align(exp, t.trim().split(/\s+/)); if (!best || r.good > best.good) { best = r; bestText = t; } }
+  $("cHeard").textContent = "سمعتُ: " + bestText;
+  drawVerse(recN, best.st); $("cText").classList.remove("cover"); $("cLegend").classList.remove("hidden");
+  recTries++;
+  if (best.good === exp.length) {
+    $("cPill").className = "pill link"; $("cPill").textContent = "أحسنتِ!";
+    st.learned[recN - 1] = true; save(); burst();
+    $("cMsg").textContent = recN < N ? "ممتاز يا هاجر! ننتقل إلى الآية التالية" : "ما شاء الله! سمّعتِ السورة كلها";
+    const recNAtJudge = recN;
+    setTimeout(() => { if (!$("recite").classList.contains("hidden") && recN === recNAtJudge) goNext(); }, 2200);
+  } else {
+    const bad = best.st.map((x, i) => x !== "ok" ? exp[i] : null).filter(Boolean);
+    $("cPill").className = "pill turn"; $("cPill").textContent = "نصحّح";
+    $("cMsg").textContent = "انتبهي إلى الكلمات الملوّنة. اسمعي الآية ثم أعيدي";
+    const id = run; play(recN, id).then(() => { if (id === run) { $("cText").classList.add("cover"); $("cMsg").textContent = "الآن دورك، أعيدي التسميع"; } }).catch(() => {});
+  }
+}
+function goNext() {
+  if (recMode === "learn") { if (recN < N) learn(recN + 1); else goHome(); }
+  else { if (recN < N) recite(recN + 1); else goHome(); }
+}
+$("cMic").addEventListener("click", startRec);
+$("cListen").addEventListener("click", () => { stopRec(); stopAll(); const id = run; $("cText").classList.remove("cover"); play(recN, id).catch(() => {}); });
+$("cShow").addEventListener("click", () => $("cText").classList.toggle("cover"));
+$("cNext").addEventListener("click", () => { stopRec(); goNext(); });
+$("bRecite").addEventListener("click", () => { const i = st.learned.indexOf(false); recite(1, "surah"); });
+$("lRecite").addEventListener("click", () => recite(cur, "learn"));
+document.querySelectorAll("[data-home]").forEach(b => b.addEventListener("click", stopRec));
 
 /* ---------- self test ---------- */
 let marks = [];
