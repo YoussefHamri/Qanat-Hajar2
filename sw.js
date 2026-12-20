@@ -1,10 +1,12 @@
 // قناة هجاار : garde l'app et les récitations sur l'appareil après le premier chargement.
-const SHELL = "qh-shell-v1", AUD = "qh-audio-v1";
+const SHELL = "qh-shell-v2", AUD = "qh-audio-v1";
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(SHELL).then(c => c.addAll(["./", "./index.html", "./hafs.otf"])).catch(() => {}));
+  e.waitUntil(caches.open(SHELL).then(c => c.addAll(["./index.html", "./hafs.otf"])).catch(() => {}));
   self.skipWaiting();
 });
-self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", e => e.waitUntil(
+  caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("qh-shell-") && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim())
+));
 self.addEventListener("fetch", e => {
   const u = e.request.url;
   if (e.request.method !== "GET") return;
@@ -17,9 +19,10 @@ self.addEventListener("fetch", e => {
     return;
   }
   if (new URL(u).origin === location.origin) {
-    // réseau d'abord (pour les mises à jour), cache si hors ligne
-    e.respondWith(fetch(e.request).then(n => {
-      if (n.ok) { const cl = n.clone(); caches.open(SHELL).then(c => c.put(e.request, cl)); }
+    // toujours la dernière version en ligne ; la copie gardée sert seulement hors ligne
+    const fresh = e.request.mode === "navigate" ? fetch(e.request.url, {cache: "no-store"}) : fetch(e.request);
+    e.respondWith(fresh.then(n => {
+      if (n.ok) { const cl = n.clone(); caches.open(SHELL).then(c => c.put(e.request.mode === "navigate" ? "./index.html" : e.request, cl)); }
       return n;
     }).catch(() => caches.match(e.request, {ignoreSearch: true}).then(r => r || caches.match("./index.html"))));
   }

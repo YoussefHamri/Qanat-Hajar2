@@ -105,6 +105,8 @@ header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
 @keyframes pop{to{transform:scale(1.6);opacity:0}}
 #party .go{position:absolute;bottom:18px;left:5%;width:90%}
 @media(prefers-reduced-motion:reduce){.balloon{animation:none;bottom:24%}}
+.diag{background:var(--card);color:var(--ink);border-radius:14px;padding:8px 12px;font:14px/1.4 system-ui,sans-serif;text-align:left;margin:6px 0}
+.ver{color:rgba(255,255,255,.7);font-size:12px;text-align:center;margin:10px 0 0}
 .hidden{display:none!important}
 .burst{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9}
 .burst span{position:absolute;top:-40px;animation:fall 1.8s ease-in forwards}
@@ -130,6 +132,7 @@ header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
   <button class="big" id="bReview"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M18 2v5h-5M6 22v-5h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>نراجع السورة كاملة</button>
   <button class="big" id="bTest"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>أختبر حفظي</button>
   <div class="row" style="margin-top:14px"><button class="small" id="goSetup2">إعدادات بابا</button></div>
+  <p class="ver" id="ver"></p>
 </section>
 
 <section id="learn" class="hidden">
@@ -173,6 +176,7 @@ header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
   </div>
   <div class="legend hidden" id="cLegend"><span><i style="background:#c9f2dc"></i>صحيح</span><span><i style="background:#ffd0d0"></i>خطأ</span><span><i style="background:#ffe9a8"></i>نسيتِها</span></div>
   <p class="ask" id="cMsg"></p>
+  <p class="diag hidden" id="cDiag" dir="ltr"></p>
   <button class="big sun" id="cMic"><svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span id="cMicTxt">ابدئي التسميع</span></button>
   <div class="row"><button class="small" id="cListen">اسمعي الآية</button><button class="small" id="cShow">أظهري الآية</button><button class="small" id="cNext">التالي</button></div>
   <button class="big" data-home>رجوع</button>
@@ -213,6 +217,7 @@ header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
 {
 const DATA = {"b": "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ", "v": ["وَيۡلٞ لِّكُلِّ هُمَزَةٖ لُّمَزَةٍ", "ٱلَّذِي جَمَعَ مَالٗا وَعَدَّدَهُۥ", "يَحۡسَبُ أَنَّ مَالَهُۥٓ أَخۡلَدَهُۥ", "كَلَّاۖ لَيُنۢبَذَنَّ فِي ٱلۡحُطَمَةِ", "وَمَآ أَدۡرَىٰكَ مَا ٱلۡحُطَمَةُ", "نَارُ ٱللَّهِ ٱلۡمُوقَدَةُ", "ٱلَّتِي تَطَّلِعُ عَلَى ٱلۡأَفۡـِٔدَةِ", "إِنَّهَا عَلَيۡهِم مُّؤۡصَدَةٞ", "فِي عَمَدٖ مُّمَدَّدَةِۭ"]};
 const V = DATA.v, BAS = DATA.b, N = V.length;
+const VERSION = "20/12 23:00";
 const SRC = "https://everyayah.com/data/Husary_128kbps/";
 const $ = id => document.getElementById(id);
 const PLAY = '<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>';
@@ -418,6 +423,8 @@ function recite(k, mode, auto) {
   drawVerse(k); $("cText").classList.add("cover"); $("cHeard").textContent = ""; $("cLegend").classList.add("hidden");
   $("cMsg").textContent = SR ? "نسمع الآية " + k + " ثم تسمّعينها من حفظك" : "هذا المتصفح لا يستطيع سماعك. استعملي Chrome.";
   $("cMic").disabled = !SR; $("cMicTxt").textContent = "ابدئي";
+  diag("");
+  try { navigator.permissions.query({name: "microphone"}).then(p => { if (p.state === "denied") diag("Micro refusé pour ce site. Dans Chrome : touchez l'icône à gauche de l'adresse → Autorisations → Micro → Autoriser, puis rechargez la page."); }).catch(() => {}); } catch (e) {}
   if (auto && SR) cycle();
 }
 // Al-Husary recites the whole verse, then the app listens to her whole verse by itself
@@ -428,11 +435,11 @@ function cycle() {
   $("cMicTxt").textContent = "توقّف";
   play(recN, id).then(() => { if (id === run) startListen(); }).catch(() => {});
 }
-function startListen() {
+function startListen(byTap) {
   pos = 0; startPos = 0; wm = []; drawLive();
   $("cPill").className = "pill turn"; $("cPill").textContent = "دورك";
   $("cMsg").textContent = "الآن سمّعي الآية كاملة من حفظك";
-  startRec();
+  startRec(byTap);
 }
 function stopRec() { live = false; clearInterval(ticker); ticker = null; if (rec) { try { rec.onend = null; rec.abort(); } catch (e) {} } rec = null; $("cMic").classList.remove("listening"); $("cMicTxt").textContent = "ابدئي"; }
 // follow heard words from startPos; returns how far she got and the first mistake
@@ -453,8 +460,12 @@ function best(cands) { // Chrome on Android may repeat earlier text; keep the re
   for (const c of cands) { const f = follow(c); if (!r || (!f.err && r.err) || ((!f.err) === (!r.err) && f.i > r.i)) r = f; }
   return r || {i: startPos, err: null};
 }
-function startRec() {
+let byTapStart = false, quickFails = 0, recErr = "";
+function diag(t) { $("cDiag").textContent = t || ""; $("cDiag").classList.toggle("hidden", !t); }
+function needTap(msg) { stopRec(); $("cPill").className = "pill turn"; $("cPill").textContent = "دورك"; $("cMsg").textContent = msg; $("cMicTxt").textContent = "سمّعي الآن"; }
+function startRec(byTap) {
   if (!SR) return;
+  byTapStart = !!byTap; quickFails = 0; recErr = ""; diag("");
   stopAll(); live = true; lastHeard = ""; lastResult = Date.now(); committed = []; sessWords = []; sessCands = [[]]; pending = null; heardAny = false; lastMove = Date.now();
   $("cLegend").classList.add("hidden");
   $("cMic").classList.add("listening"); $("cMicTxt").textContent = "أنا أسمعك... (اضغطي للتوقّف)";
@@ -464,7 +475,7 @@ function startRec() {
 function openRec() {
   if (!live) return;
   const r = new SR(); rec = r; r.lang = "ar-SA"; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
-  sessCands = [[]];
+  sessCands = [[]]; const startedAt = Date.now(); let got = false;
   r.onresult = e => {
     if (r !== rec || !live) return;
     const all = [], parts = []; let fin = true;
@@ -472,19 +483,28 @@ function openRec() {
     const joined = all.join(" ").split(/\s+/).filter(Boolean), lastOnly = (parts[parts.length - 1] || "").split(/\s+/).filter(Boolean);
     sessCands = [joined, lastOnly];
     $("cHeard").textContent = "سمع Chrome: " + all.join(" "); lastHeard = all.join(" ");
-    heardAny = true; lastResult = Date.now(); update(fin);
+    got = true; quickFails = 0; heardAny = true; lastResult = Date.now(); update(fin);
   };
   r.onerror = e => {
-    if (r !== rec) return;
-    if (e.error === "not-allowed" || e.error === "service-not-allowed") { stopRec(); $("cMsg").textContent = "اسمحي باستعمال الميكروفون في Chrome ثم أعيدي"; }
-    else if (e.error === "network") { stopRec(); $("cMsg").textContent = "التعرّف على الصوت يحتاج إلى الإنترنت"; }
+    if (r !== rec) return; recErr = e.error || "";
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      if (!byTapStart) { needTap("اضغطي على الزر الأصفر ثم سمّعي"); diag("Chrome n'a pas laissé le micro s'ouvrir tout seul : il faut toucher « سمّعي الآن »."); }
+      else { needTap("الميكروفون مغلق. اطلبي من بابا"); diag("Micro refusé pour ce site. Dans Chrome : touchez l'icône à gauche de l'adresse → Autorisations → Micro → Autoriser, puis rechargez la page."); }
+    } else if (e.error === "network") { needTap("التعرّف على الصوت يحتاج إلى الإنترنت"); diag("Pas d'internet : la reconnaissance vocale de Chrome en a besoin."); }
+    else if (e.error === "language-not-supported") { needTap("لا أستطيع سماع العربية على هذا الهاتف"); diag("La reconnaissance de l'arabe n'est pas disponible : mettez à jour l'app Google et Chrome."); }
+    else if (e.error === "audio-capture") { needTap("الميكروفون مشغول. أعيدي بعد قليل"); diag("Le micro est utilisé par une autre app (appel, enregistreur…)."); }
   };
   r.onend = () => { // Chrome stops after silence: keep what was heard and listen again
     if (r !== rec || !live) return;
+    if (!got && Date.now() - startedAt < 2000 && ++quickFails >= 3) { // the mic keeps closing at once
+      needTap(byTapStart ? "لم أستطع سماعك. أعيدي" : "اضغطي على الزر الأصفر ثم سمّعي");
+      diag("Le micro se ferme tout de suite" + (recErr ? " (code : " + recErr + ")" : "") + ". Touchez « سمّعي الآن ». Si ça continue, envoyez ce message à Claude.");
+      return;
+    }
     let bi = 0, bb = null;
     sessCands.forEach((c, j) => { const f = follow(committed.concat(c)); if (!bb || (!f.err && bb.err) || ((!f.err) === (!bb.err) && f.i > bb.i)) { bb = f; bi = j; } });
     committed = committed.concat(sessCands[bi] || []);
-    setTimeout(openRec, 120);
+    setTimeout(openRec, 350);
   };
   try { r.start(); } catch (e) { setTimeout(openRec, 400); }
 }
@@ -527,7 +547,12 @@ function goNext() {
   if (recMode === "learn") { if (recN < N) learn(recN + 1); else goHome(); }
   else { if (recN < N) recite(recN + 1, "surah", true); else goHome(); }
 }
-$("cMic").addEventListener("click", () => { if (live || $("cMicTxt").textContent === "توقّف") { stopRec(); stopAll(); $("cMsg").textContent = "توقّفنا. اضغطي «ابدئي» لنكمل"; } else cycle(); });
+$("cMic").addEventListener("click", () => {
+  const t = $("cMicTxt").textContent;
+  if (live || t === "توقّف") { stopRec(); stopAll(); $("cMicTxt").textContent = "سمّعي الآن"; $("cMsg").textContent = "توقّفنا. اضغطي «سمّعي الآن» لتسمّعي، أو «اسمعي الآية»"; }
+  else if (t === "سمّعي الآن") startListen(true);
+  else cycle();
+});
 $("cListen").addEventListener("click", () => { stopRec(); stopAll(); const id = run; $("cText").classList.remove("cover"); play(recN, id).catch(() => {}); });
 $("cShow").addEventListener("click", () => { if ($("cText").querySelector(".hide")) { $("cText").querySelectorAll(".hide").forEach(x => x.classList.remove("hide")); } else $("cText").classList.toggle("cover"); });
 $("cNext").addEventListener("click", () => { stopRec(); goNext(); });
@@ -644,6 +669,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 au.addEventListener("play", keepAwake);
 keepAwake();
 
+$("ver").textContent = "نسخة " + VERSION;
 prepare(); refresh();
 }
 </script>
