@@ -94,6 +94,15 @@ header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
 .legend span{display:inline-flex;gap:4px;align-items:center}.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
 .listening{animation:pulse 1s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 10px rgba(255,107,107,.35)}}
+#party{position:fixed;inset:0;z-index:20;overflow:hidden;background:rgba(16,34,74,.35)}
+.cheer{position:absolute;top:18%;left:0;right:0;text-align:center;font-size:clamp(30px,9vw,46px);font-weight:800;color:#fff;text-shadow:0 4px 0 rgba(0,0,0,.3);margin:0;padding:0 12px}
+.balloon{position:absolute;bottom:-150px;width:76px;height:120px;min-height:0;padding:0;background:none;box-shadow:none;animation:rise 7s linear infinite}
+.balloon:active{transform:none;box-shadow:none}
+.balloon.pop{animation:pop .3s forwards}
+@keyframes rise{to{transform:translateY(-125vh) rotate(6deg)}}
+@keyframes pop{to{transform:scale(1.6);opacity:0}}
+#party .go{position:absolute;bottom:18px;left:5%;width:90%}
+@media(prefers-reduced-motion:reduce){.balloon{animation:none;bottom:24%}}
 .hidden{display:none!important}
 .burst{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9}
 .burst span{position:absolute;top:-40px;animation:fall 1.8s ease-in forwards}
@@ -191,6 +200,7 @@ header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
 </section>
 </div>
 <div class="burst" id="burst"></div>
+<div id="party" class="hidden"></div>
 
 <script>
 {
@@ -200,6 +210,8 @@ const SRC = "https://everyayah.com/data/Husary_128kbps/";
 const $ = id => document.getElementById(id);
 const PLAY = '<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>';
 const PAUSE = '<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/></svg>';
+const FLOWER = '<svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="12" cy="6" r="4"/><circle cx="18" cy="11" r="4"/><circle cx="15.5" cy="18" r="4"/><circle cx="8.5" cy="18" r="4"/><circle cx="6" cy="11" r="4"/></g><circle cx="12" cy="13" r="3.2" fill="#ffd23f"/></svg>';
+const BALLOON = '<svg viewBox="0 0 60 100" width="76" height="120" aria-hidden="true"><ellipse cx="30" cy="32" rx="26" ry="31" fill="currentColor"/><ellipse cx="21" cy="20" rx="6" ry="9" fill="#fff" opacity=".45"/><path d="M26 62h8l-4 6z" fill="currentColor"/><path d="M30 68c-6 8 6 14 0 22s4 8 0 10" fill="none" stroke="#ffffffaa" stroke-width="1.5"/></svg>';
 const STAR = '<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.6 7.1L12 17.8 5.6 21.4l1.6-7.1L1.8 9.4 9 8.6z" fill="currentColor"/></svg>';
 
 let st = {learned: Array(N).fill(false), reps: 3, pause: true, basmala: true, rtimes: 1};
@@ -332,9 +344,8 @@ $("lSkip").addEventListener("click", () => { // jump straight to the self check
 $("lReveal").addEventListener("click", () => { $("lText").classList.remove("cover"); $("lReveal").classList.add("hidden"); $("lJudge").classList.remove("hidden"); });
 $("lAgain").addEventListener("click", () => learn(cur));
 $("lYes").addEventListener("click", () => {
-  st.learned[cur - 1] = true; save(); burst();
-  const nx = st.learned.indexOf(false);
-  if (nx < 0) { goHome(); } else { learn(nx + 1); }
+  st.learned[cur - 1] = true; save();
+  celebrate(() => { const nx = st.learned.indexOf(false); if (nx < 0) { goHome(); } else { learn(nx + 1); } });
 });
 
 /* ---------- whole surah review ---------- */
@@ -415,15 +426,15 @@ function judge(alts) {
   recTries++;
   if (best.good === exp.length) {
     $("cPill").className = "pill link"; $("cPill").textContent = "أحسنتِ!";
-    st.learned[recN - 1] = true; save(); burst();
+    st.learned[recN - 1] = true; save();
     $("cMsg").textContent = recN < N ? "ممتاز يا هاجر! ننتقل إلى الآية التالية" : "ما شاء الله! سمّعتِ السورة كلها";
     const recNAtJudge = recN;
-    setTimeout(() => { if (!$("recite").classList.contains("hidden") && recN === recNAtJudge) goNext(); }, 2200);
+    celebrate(() => { if (!$("recite").classList.contains("hidden") && recN === recNAtJudge) goNext(); });
   } else {
     const bad = best.st.map((x, i) => x !== "ok" ? exp[i] : null).filter(Boolean);
     $("cPill").className = "pill turn"; $("cPill").textContent = "نصحّح";
     $("cMsg").textContent = "انتبهي إلى الكلمات الملوّنة. اسمعي الآية ثم أعيدي";
-    const id = run; play(recN, id).then(() => { if (id === run) { $("cText").classList.add("cover"); $("cMsg").textContent = "الآن دورك، أعيدي التسميع"; } }).catch(() => {});
+    stopAll(); const id = run; encourage().then(() => id === run ? play(recN, id) : null).then(() => { if (id === run) { $("cText").classList.add("cover"); $("cMsg").textContent = "الآن دورك، أعيدي التسميع"; } }).catch(() => {});
   }
 }
 function goNext() {
@@ -453,7 +464,7 @@ $("tList").addEventListener("click", e => {
   if (a === "ok" || a === "no") {
     marks[i] = a === "ok"; rows[1].innerHTML = '<span class="mark">' + (a === "ok" ? "أحسنتِ!" : "نراجعها مرة أخرى") + "</span>";
     if (a === "ok") { st.learned[i] = true; save(); }
-    if (marks.every(m => m !== null)) { const s = marks.filter(Boolean).length; $("tScore").textContent = "النتيجة: " + s + " من " + N + (s === N ? " — ممتاز يا هاجر!" : ""); $("tScore").classList.remove("hidden"); if (s === N) burst(); }
+    if (marks.every(m => m !== null)) { const s = marks.filter(Boolean).length; $("tScore").textContent = "النتيجة: " + s + " من " + N + (s === N ? " — ممتاز يا هاجر!" : ""); $("tScore").classList.remove("hidden"); if (s === N) celebrate(); }
   }
 });
 $("bTest").addEventListener("click", test);
@@ -472,10 +483,58 @@ const toSetup = () => { stopAll(); show("setup"); drawFiles(); };
 $("goSetup2").addEventListener("click", toSetup);
 addEventListener("online", prepare);
 
+/* ---------- spoken encouragement and balloons ---------- */
+const PRAISE = ["أَحْسَنْتِ يا هاجَر!", "جَيِّدٌ جِدًّا!", "هذا رائِعٌ يا جَميلَة!", "ما شاءَ الله، أَنْتِ بَطَلَة!", "مُمْتازٌ يا هاجَر!", "بارَكَ اللهُ فيكِ!", "رائِعٌ، اسْتَمِرّي!", "أَحْسَنْتِ، صَوْتُكِ جَميل!"];
+const SOFT = ["لا بَأْس، نُحاوِلُ مَرَّةً أُخْرى", "قَريبٌ جِدًّا، اسْمَعي ثُمَّ أَعيدي", "أَنْتِ قادِرَة، هَيّا نُعيد"];
+let lastP = -1, lastS = -1, arVoice = null;
+const pickFrom = (a, last) => { let i; do { i = Math.floor(Math.random() * a.length); } while (a.length > 1 && i === last); return i; };
+function pickVoice() { try { const vs = speechSynthesis.getVoices(); arVoice = vs.find(v => /^ar[-_]?(SA|EG|MA)?/i.test(v.lang) && /google/i.test(v.name)) || vs.find(v => /^ar/i.test(v.lang)) || null; } catch (e) {} }
+if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function say(t) {
+  return new Promise(res => {
+    try {
+      if (!("speechSynthesis" in window)) return res();
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(t.replace(/[!،]/g, " "));
+      u.lang = arVoice ? arVoice.lang : "ar-SA"; if (arVoice) u.voice = arVoice; u.rate = 0.95; u.pitch = 1.15;
+      const t0 = setTimeout(res, 4500); u.onend = u.onerror = () => { clearTimeout(t0); res(); };
+      speechSynthesis.speak(u);
+    } catch (e) { res(); }
+  });
+}
+let actx = null;
+function popSound() {
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const n = actx.sampleRate * 0.12, b = actx.createBuffer(1, n, actx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const s = actx.createBufferSource(); s.buffer = b; s.connect(actx.destination); s.start();
+  } catch (e) {}
+}
+function celebrate(done) {
+  stopAll();
+  const ov = $("party"); ov.innerHTML = ""; ov.classList.remove("hidden");
+  lastP = pickFrom(PRAISE, lastP); const t = PRAISE[lastP];
+  const h = document.createElement("p"); h.className = "cheer"; h.textContent = t; ov.appendChild(h);
+  say(t); burst();
+  const cols = ["#ff6b6b", "#ffd23f", "#22b573", "#ff9ff3", "#54a0ff", "#ff9f43", "#a29bfe"];
+  let left = cols.length, fin = false, timer = null;
+  const finish = () => { if (fin) return; fin = true; clearTimeout(timer); ov.classList.add("hidden"); ov.innerHTML = ""; if (done) done(); };
+  cols.forEach((c, i) => {
+    const b = document.createElement("button"); b.className = "balloon"; b.setAttribute("aria-label", "بالون");
+    b.style.left = (3 + i * 13.5) + "%"; b.style.animationDelay = (i % 2 ? 0.6 : 0) + i * 0.35 + "s"; b.style.color = c; b.innerHTML = BALLOON;
+    b.addEventListener("pointerdown", () => { if (b.classList.contains("pop")) return; b.classList.add("pop"); popSound(); left--; setTimeout(() => b.remove(), 320);
+      if (left === 0) { const h2 = document.createElement("p"); h2.className = "cheer"; h2.style.top = "40%"; h2.textContent = "فقعتِ كل البالونات!"; ov.appendChild(h2); setTimeout(finish, 1600); } });
+    ov.appendChild(b);
+  });
+  const go = document.createElement("button"); go.className = "big sun go"; go.textContent = "تابعي"; go.addEventListener("click", finish); ov.appendChild(go);
+  timer = setTimeout(finish, 15000);
+}
+function encourage() { lastS = pickFrom(SOFT, lastS); return say(SOFT[lastS]); }
+
 function burst() {
   const b = $("burst"); b.innerHTML = "";
-  const cs = ["#ffd23f", "#ff6b6b", "#22b573", "#ffffff"];
-  for (let i = 0; i < 26; i++) { const s = document.createElement("span"); s.innerHTML = STAR; s.style.left = Math.random() * 100 + "%"; s.style.color = cs[i % 4]; s.style.animationDelay = Math.random() * .6 + "s"; b.appendChild(s); }
+  const cs = ["#ffd23f", "#ff6b6b", "#ff9ff3", "#ffffff", "#22b573", "#54a0ff"];
+  for (let i = 0; i < 26; i++) { const s = document.createElement("span"); s.innerHTML = i % 2 ? FLOWER : STAR; s.style.left = Math.random() * 100 + "%"; s.style.color = cs[i % cs.length]; s.style.animationDelay = Math.random() * .6 + "s"; b.appendChild(s); }
   setTimeout(() => b.innerHTML = "", 2600);
 }
 
