@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>قناة هجاار</title>
+<meta name="claude:search" content="A children's app for memorising Surah Al-Humaza by heart, verse by verse. Each verse plays three times with the text shown on a television-style screen, the child repeats it, then all verses learned so far are chained from the start, followed by a hide-and-reveal self test. Bright blue and yellow, big buttons, Arabic, right to left. Similar to Quran memorisation videos for kids.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:Hafs;src:url(hafs.otf) format("opentype");font-display:block}
+:root{color-scheme:light dark;
+--bg:light-dark(#2b7de9,#0d1b3a);--ink:light-dark(#10224a,#eef3ff);
+--card:light-dark(#ffffff,#16284f);--soft:light-dark(#e8f1ff,#1d3360);
+--sun:#ffd23f;--sunink:#3a2a00;--coral:#ff6b6b;--green:#22b573;
+--frame:light-dark(#10224a,#050c1f);--screen:light-dark(#fffaf0,#0f1f42);--qink:light-dark(#1b1b1b,#fdf6e3);--muted:light-dark(#4c5f86,#a9b8d9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 "Baloo Bhaijaan 2",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;cursor:pointer;border:0;border-radius:22px;min-height:56px;padding:8px 18px;color:var(--ink);background:var(--card);box-shadow:0 5px 0 rgba(0,0,0,.22)}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.22)}
+button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
+button[disabled]{opacity:.45}
+.wrap{max-width:600px;margin:0 auto;padding:14px 14px 40px}
+header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
+.tvtitle{position:relative;background:var(--frame);color:#fff;border-radius:26px;padding:6px 26px 10px;margin-top:26px;box-shadow:0 8px 0 rgba(0,0,0,.25)}
+.tvtitle h1{margin:0;font-size:44px;line-height:1.15;font-weight:800;color:var(--sun)}
+.ant{position:absolute;top:-30px;left:50%;transform:translateX(-50%)}
+.hello{color:#fff;font-size:22px;margin:16px 0 4px;text-align:center;font-weight:700}
+.stars{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;margin:8px 0 18px}
+.star{min-height:0;aspect-ratio:1;padding:0;border-radius:50%;display:grid;place-items:center;font-size:17px;font-weight:800;background:rgba(255,255,255,.25);color:#fff;box-shadow:none;position:relative}
+.star.done{background:var(--sun);color:var(--sunink)}
+.star.next{outline:3px solid #fff}
+.big{width:100%;font-size:24px;font-weight:800;min-height:74px;margin:8px 0;display:flex;align-items:center;justify-content:center;gap:12px}
+.big.sun{background:var(--sun);color:var(--sunink)}
+.big svg{flex:none}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>button{flex:1 1 0}
+.small{min-height:46px;font-size:16px;border-radius:16px;padding:6px 14px}
+.banner{background:var(--sun);color:var(--sunink);border-radius:18px;padding:10px 14px;margin:10px 0;font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.tv{background:var(--frame);border-radius:30px;padding:14px;box-shadow:0 10px 0 rgba(0,0,0,.25);margin:30px 0 16px;position:relative}
+.screen{background:var(--screen);border-radius:20px;min-height:230px;padding:18px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative;overflow:hidden}
+.q{font-family:Hafs,"Amiri Quran",serif;color:var(--qink);font-size:clamp(30px,8.4vw,44px);line-height:2;margin:0;transition:opacity .3s}
+.q.cover{filter:blur(14px);opacity:.5;user-select:none}
+.num{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;border:3px solid var(--sun);font:800 16px/1 "Baloo Bhaijaan 2",sans-serif;color:var(--qink);vertical-align:middle;margin-inline:6px}
+.phase{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#fff;font-weight:800;font-size:20px;margin-bottom:10px;flex-wrap:wrap}
+.pill{background:var(--sun);color:var(--sunink);border-radius:99px;padding:2px 14px;font-size:18px}
+.pill.turn{background:var(--coral);color:#fff}
+.pill.link{background:var(--green);color:#fff}
+.dots{display:flex;gap:6px}
+.dots i{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.3)}
+.dots i.on{background:var(--sun)}
+.bar{height:10px;background:rgba(255,255,255,.2);border-radius:99px;margin-top:12px;overflow:hidden}
+.bar b{display:block;height:100%;width:0;background:var(--coral);border-radius:99px}
+.mic{color:var(--coral);font-weight:800;font-size:26px;margin-top:6px}
+.list{width:100%;text-align:right}
+.list p{margin:4px 0;padding:4px 10px;border-radius:14px;transition:background .3s}
+.list p.on{background:light-dark(#fff1b8,#2c4479)}
+.list .bs{text-align:center}
+.screen.scroll{justify-content:flex-start;max-height:62vh;overflow-y:auto}
+.ctrl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ctrl button{min-height:66px;display:grid;place-items:center;font-size:16px;font-weight:700;padding:6px}
+.ask{text-align:center;color:#fff;font-weight:800;font-size:24px;margin:6px 0}
+.test p{display:flex;flex-direction:column;gap:6px;align-items:stretch;background:var(--card);border-radius:20px;padding:10px;margin:10px 0;box-shadow:0 5px 0 rgba(0,0,0,.18)}
+.test .q{font-size:clamp(26px,7.4vw,38px);text-align:center}
+.test .hint{font-family:Hafs,serif;color:var(--muted);font-size:28px;text-align:center}
+.test .row button{min-height:50px;font-size:17px;background:var(--soft)}
+.test .row button.ok{background:var(--green);color:#fff}
+.test .row button.no{background:var(--coral);color:#fff}
+.test .mark{font-weight:800;text-align:center}
+.score{background:var(--sun);color:var(--sunink);border-radius:20px;padding:12px;text-align:center;font-weight:800;font-size:22px}
+.setup{background:var(--card);border-radius:24px;padding:16px;margin-top:20px;direction:ltr;text-align:left;font-family:system-ui,sans-serif;font-size:16px;line-height:1.5}
+.setup h2{margin:0 0 8px;font-size:22px}
+.setup ol{padding-left:22px;margin:8px 0}
+.files{display:grid;gap:6px;margin:10px 0}
+.files div{display:flex;align-items:center;gap:8px;justify-content:space-between;background:var(--soft);border-radius:12px;padding:6px 10px;flex-wrap:wrap}
+.files a{color:inherit;font-weight:700}
+.files .ok{color:var(--green);font-weight:700}
+.files .miss{color:var(--muted)}
+.setup button{min-height:46px;font-size:16px;background:var(--soft);box-shadow:none;border:2px solid var(--muted)}
+.setup label{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.setup select{font:inherit;min-height:44px;border-radius:10px;padding:4px 8px}
+.setup input[type=checkbox]{width:24px;height:24px}
+.note{color:var(--muted);font-size:14px}
+.pick{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:8px 18px;border-radius:16px;background:var(--sun);color:var(--sunink);font-weight:800;cursor:pointer}
+.pick input{position:absolute;width:1px;height:1px;opacity:0}
+.hidden{display:none!important}
+.burst{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9}
+.burst span{position:absolute;top:-40px;animation:fall 1.8s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.burst{display:none}.q{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="tvtitle">
+    <svg class="ant" width="90" height="34" viewBox="0 0 90 34" aria-hidden="true"><path d="M45 32 L18 4 M45 32 L72 4" stroke="#10224a" stroke-width="5" stroke-linecap="round"/><circle cx="18" cy="4" r="5" fill="#ffd23f"/><circle cx="72" cy="4" r="5" fill="#ff6b6b"/></svg>
+    <h1>قناة هجاار</h1>
+  </div>
+</header>
+
+<section id="home">
+  <p class="hello">أهلاً يا هاجر! نحفظ معاً سورة الهمزة</p>
+  <div class="stars" id="stars"></div>
+  <div id="noaudio" class="banner hidden"><span id="naText">نحضّر صوت الآيات...</span></div>
+  <button class="big sun" id="bLearn"></button>
+  <button class="big" id="bReview"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M18 2v5h-5M6 22v-5h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>نراجع السورة كاملة</button>
+  <button class="big" id="bTest"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>أختبر حفظي</button>
+  <div class="row" style="margin-top:14px"><button class="small" id="goSetup2">إعدادات بابا</button></div>
+</section>
+
+<section id="learn" class="hidden">
+  <div class="tv">
+    <div class="phase"><span class="pill" id="lPill"></span><span id="lStep"></span><span class="dots" id="lDots"></span></div>
+    <div class="screen"><p class="q" id="lText"></p><div class="mic hidden" id="lMic">دورك! ردّدي</div></div>
+    <div class="bar"><b id="lBar"></b></div>
+  </div>
+  <div id="lAsk" class="hidden">
+    <p class="ask">هل حفظتِ الآية؟ اقرئيها بدون النظر</p>
+    <button class="big sun" id="lReveal">أظهري الآية</button>
+    <div class="row hidden" id="lJudge"><button class="big" id="lAgain">نعيد</button><button class="big sun" id="lYes">نعم حفظتها!</button></div>
+  </div>
+  <div class="ctrl" id="lCtrl">
+    <button id="lPause"></button>
+    <button id="lRestart"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M4 3v5h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>من جديد</button>
+    <button id="lSkip"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5 7 12l10 7z" fill="currentColor"/><rect x="4" y="5" width="3" height="14" rx="1" fill="currentColor"/></svg>التالي</button>
+  </div>
+  <button class="big" data-home>رجوع</button>
+</section>
+
+<section id="review" class="hidden">
+  <div class="tv">
+    <div class="phase"><span class="pill link" id="rPill">نقرأ السورة كاملة</span><span id="rStep"></span></div>
+    <div class="screen scroll"><div class="list" id="rList"></div></div>
+    <div class="bar"><b id="rBar"></b></div>
+  </div>
+  <div class="ctrl">
+    <button id="rPause"></button>
+    <button id="rRestart"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M4 3v5h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>من جديد</button>
+    <button id="rTimes"></button>
+  </div>
+  <button class="big" data-home>رجوع</button>
+</section>
+
+<section id="test" class="hidden test">
+  <p class="ask" style="background:none;box-shadow:none">اقرئي كل آية، ثم أظهريها لتتأكدي</p>
+  <div id="tList"></div>
+  <div class="score hidden" id="tScore"></div>
+  <button class="big" data-home>رجوع</button>
+</section>
+
+<section id="setup" class="hidden">
+  <div class="setup">
+    <h2>Réglages (pour Papa)</h2>
+    <p>Récitation : <b>Mahmoud Khalil Al-Husary</b>, murattal, fichiers verset par verset d'EveryAyah. L'app les télécharge toute seule à la première ouverture et les garde sur l'appareil.</p>
+    <div class="files" id="sFiles"></div>
+    <p class="note" id="sMsg"></p>
+    <label>Répétitions de chaque nouveau verset :
+      <select id="sReps"><option value="3">3 fois</option><option value="5">5 fois</option><option value="7">7 fois</option></select></label>
+    <label><input type="checkbox" id="sPause"> Laisser un temps pour répéter après chaque écoute</label>
+    <label><input type="checkbox" id="sBasmala"> Réciter la basmala au début</label>
+    <div class="row" style="margin-top:10px"><button id="sClear">Retélécharger le son</button><button id="sReset">Remettre les étoiles à zéro</button></div>
+    <p class="note">Texte : Mushaf de Médine (Complexe du Roi Fahd), via quranenc.com. Police : KFGQPC Uthmanic Script HAFS.</p>
+  </div>
+  <button class="big" data-home>رجوع</button>
+</section>
+</div>
+<div class="burst" id="burst"></div>
+
+<script>
+{
+const DATA = {"b": "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ", "v": ["وَيۡلٞ لِّكُلِّ هُمَزَةٖ لُّمَزَةٍ", "ٱلَّذِي جَمَعَ مَالٗا وَعَدَّدَهُۥ", "يَحۡسَبُ أَنَّ مَالَهُۥٓ أَخۡلَدَهُۥ", "كَلَّاۖ لَيُنۢبَذَنَّ فِي ٱلۡحُطَمَةِ", "وَمَآ أَدۡرَىٰكَ مَا ٱلۡحُطَمَةُ", "نَارُ ٱللَّهِ ٱلۡمُوقَدَةُ", "ٱلَّتِي تَطَّلِعُ عَلَى ٱلۡأَفۡـِٔدَةِ", "إِنَّهَا عَلَيۡهِم مُّؤۡصَدَةٞ", "فِي عَمَدٖ مُّمَدَّدَةِۭ"]};
+const V = DATA.v, BAS = DATA.b, N = V.length;
+const SRC = "https://everyayah.com/data/Husary_128kbps/";
+const $ = id => document.getElementById(id);
+const PLAY = '<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>';
+const PAUSE = '<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/></svg>';
+const STAR = '<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.6 7.1L12 17.8 5.6 21.4l1.6-7.1L1.8 9.4 9 8.6z" fill="currentColor"/></svg>';
+
+let st = {learned: Array(N).fill(false), reps: 3, pause: true, basmala: true, rtimes: 1};
+try { Object.assign(st, JSON.parse(localStorage.getItem("qanat-hajar") || "{}")); } catch (e) {}
+const save = () => { try { localStorage.setItem("qanat-hajar", JSON.stringify(st)); } catch (e) {} };
+
+/* ---------- audio: downloaded once from EveryAyah, kept in the browser cache ---------- */
+const urls = {}, durs = {}, ready = {};
+const keyName = k => k === 0 ? "001001" : "104" + String(k).padStart(3, "0");
+const remote = k => SRC + keyName(k) + ".mp3";
+const KEYS = [0, ...V.map((_, i) => i + 1)];
+const ACACHE = "qh-audio-v1";
+KEYS.forEach(k => urls[k] = remote(k));
+function meta(k) { const a = new Audio(); a.preload = "metadata"; a.src = urls[k]; a.onloadedmetadata = () => { durs[k] = a.duration; drawFiles(); }; }
+let preparing = false;
+async function prepare() {
+  if (preparing) return; preparing = true;
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  let c = null; try { c = await caches.open(ACACHE); } catch (e) {}
+  for (const k of KEYS) {
+    let r = null;
+    try { if (c) r = await c.match(remote(k)); } catch (e) {}
+    if (!r) {
+      try { r = await fetch(remote(k), {mode: "cors"}); if (!r.ok) r = null; } catch (e) { r = null; }
+      if (!r) { try { r = await fetch(remote(k), {mode: "no-cors"}); } catch (e) { r = null; } }
+      if (r && c) { try { await c.put(remote(k), r.clone()); } catch (e) {} }
+    }
+    if (r) {
+      ready[k] = true;
+      if (r.type !== "opaque") { try { urls[k] = URL.createObjectURL(await r.blob()); } catch (e) {} }
+      meta(k);
+    }
+    refresh();
+  }
+  preparing = false; refresh();
+}
+if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(() => {}); }
+
+/* ---------- player with pause and stop ---------- */
+const au = new Audio(); au.preload = "auto";
+let run = 0, paused = false;
+const STOP = {};
+const alive = id => { if (id !== run) throw STOP; };
+async function waitPause(id) { while (paused) { await new Promise(r => setTimeout(r, 120)); alive(id); } alive(id); }
+async function sleep(ms, id, bar) {
+  let t = 0;
+  while (t < ms) { await new Promise(r => setTimeout(r, 100)); alive(id); if (!paused) t += 100; if (bar) bar.style.width = Math.min(100, t / ms * 100) + "%"; }
+}
+function words(k) { return (k === 0 ? BAS : V[k - 1]).split(" ").length; }
+function lengthOf(k) { return durs[k] ? durs[k] * 1000 : 1200 + words(k) * 650; }
+async function play(k, id, bar) {
+  await waitPause(id);
+  if (!urls[k]) { await sleep(lengthOf(k), id, bar); return; }
+  au.src = urls[k];
+  await new Promise((res, rej) => {
+    let done = false;
+    const end = () => { if (done) return; done = true; clearInterval(tick); au.onended = null; res(); };
+    const tick = setInterval(() => {
+      if (id !== run) { clearInterval(tick); au.pause(); done = true; rej(STOP); return; }
+      if (bar && au.duration) bar.style.width = (au.currentTime / au.duration * 100) + "%";
+    }, 100);
+    au.onended = end; au.onerror = end;
+    au.play().catch(() => end());
+  });
+}
+function stopAll() { run++; paused = false; au.pause(); }
+function setPause(p, btn) { paused = p; if (p) au.pause(); else if (au.src && !au.ended && au.currentTime > 0) au.play().catch(() => {}); btn.innerHTML = (p ? PLAY + "تابعي" : PAUSE + "توقّف"); }
+
+/* ---------- screens ---------- */
+function show(id) { for (const s of ["home", "learn", "review", "test", "setup"]) $(s).classList.toggle("hidden", s !== id); scrollTo(0, 0); }
+function goHome() { stopAll(); show("home"); refresh(); }
+document.querySelectorAll("[data-home]").forEach(b => b.addEventListener("click", goHome));
+const nextVerse = () => { const i = st.learned.indexOf(false); return i < 0 ? N : i + 1; };
+const verseHTML = k => (k === 0 ? BAS : V[k - 1] + ' <span class="num">' + k + "</span>");
+const hasAudio = () => KEYS.every(k => ready[k]);
+
+function refresh() {
+  const nx = st.learned.indexOf(false) + 1;
+  $("stars").innerHTML = V.map((_, i) => '<button class="star' + (st.learned[i] ? " done" : "") + (i + 1 === nx ? " next" : "") + '" data-v="' + (i + 1) + '" aria-label="الآية ' + (i + 1) + '">' + (st.learned[i] ? STAR : i + 1) + "</button>").join("");
+  $("stars").querySelectorAll("button").forEach(b => b.addEventListener("click", () => learn(+b.dataset.v)));
+  const all = st.learned.every(Boolean);
+  $("bLearn").innerHTML = PLAY + (all ? "أحسنتِ! حفظتِ السورة كلها" : "نتعلّم الآية " + nx);
+  const nr = KEYS.filter(k => ready[k]).length; $("noaudio").classList.toggle("hidden", nr === KEYS.length); $("naText").textContent = preparing ? "نحضّر صوت الآيات... " + nr + " / " + KEYS.length : (navigator.onLine === false ? "الصوت يحتاج إلى الإنترنت في أول مرة" : "الصوت غير جاهز بعد");
+  drawFiles();
+  $("sReps").value = String(st.reps); $("sPause").checked = st.pause; $("sBasmala").checked = st.basmala;
+}
+$("bLearn").addEventListener("click", () => { const n = st.learned.indexOf(false); learn(n < 0 ? N : n + 1); });
+
+/* ---------- learn one verse (Dawood style) ---------- */
+let cur = 1;
+async function learn(n) {
+  stopAll(); const id = run; cur = n; show("learn");
+  $("lAsk").classList.add("hidden"); $("lCtrl").classList.remove("hidden"); $("lJudge").classList.add("hidden");
+  setPause(false, $("lPause"));
+  const txt = $("lText"), pill = $("lPill"), step = $("lStep"), dots = $("lDots"), bar = $("lBar"), mic = $("lMic");
+  txt.classList.remove("cover");
+  try {
+    if (n === 1 && st.basmala) { pill.className = "pill"; pill.textContent = "نبدأ"; step.textContent = ""; dots.innerHTML = ""; txt.innerHTML = BAS; mic.classList.add("hidden"); await play(0, id, bar); }
+    // 1) listen and repeat the new verse
+    txt.innerHTML = verseHTML(n);
+    for (let i = 1; i <= st.reps; i++) {
+      pill.className = "pill"; pill.textContent = "استمعي"; step.textContent = "الآية " + n;
+      dots.innerHTML = Array.from({length: st.reps}, (_, j) => '<i class="' + (j < i ? "on" : "") + '"></i>').join("");
+      mic.classList.add("hidden"); bar.style.background = "var(--sun)";
+      await play(n, id, bar);
+      if (st.pause) { pill.className = "pill turn"; pill.textContent = "دورك"; mic.classList.remove("hidden"); bar.style.background = "var(--coral)"; await sleep(lengthOf(n) * 1.15 + 900, id, bar); }
+    }
+    mic.classList.add("hidden");
+    // 2) chain from the start
+    if (n > 1) {
+      for (let k = 1; k <= n; k++) {
+        pill.className = "pill link"; pill.textContent = "نربط من البداية"; step.textContent = k + " من " + n;
+        dots.innerHTML = ""; txt.innerHTML = verseHTML(k); bar.style.background = "var(--green)";
+        await play(k, id, bar);
+      }
+    }
+    // 3) hide and check
+    txt.innerHTML = verseHTML(n); txt.classList.add("cover");
+    pill.className = "pill"; pill.textContent = "اختبري نفسك"; step.textContent = "الآية " + n; bar.style.width = "0";
+    $("lCtrl").classList.add("hidden"); $("lAsk").classList.remove("hidden"); $("lReveal").classList.remove("hidden");
+  } catch (e) { if (e !== STOP) throw e; }
+}
+$("lPause").addEventListener("click", () => setPause(!paused, $("lPause")));
+$("lRestart").addEventListener("click", () => learn(cur));
+$("lSkip").addEventListener("click", () => { // jump straight to the self check
+  stopAll(); $("lText").innerHTML = verseHTML(cur); $("lText").classList.add("cover"); $("lMic").classList.add("hidden");
+  $("lPill").className = "pill"; $("lPill").textContent = "اختبري نفسك"; $("lDots").innerHTML = ""; $("lBar").style.width = "0";
+  $("lCtrl").classList.add("hidden"); $("lAsk").classList.remove("hidden"); $("lReveal").classList.remove("hidden"); $("lJudge").classList.add("hidden");
+});
+$("lReveal").addEventListener("click", () => { $("lText").classList.remove("cover"); $("lReveal").classList.add("hidden"); $("lJudge").classList.remove("hidden"); });
+$("lAgain").addEventListener("click", () => learn(cur));
+$("lYes").addEventListener("click", () => {
+  st.learned[cur - 1] = true; save(); burst();
+  const nx = st.learned.indexOf(false);
+  if (nx < 0) { goHome(); } else { learn(nx + 1); }
+});
+
+/* ---------- whole surah review ---------- */
+async function review() {
+  stopAll(); const id = run; show("review"); setPause(false, $("rPause"));
+  const list = $("rList"), bar = $("rBar");
+  list.innerHTML = (st.basmala ? '<p class="q bs" data-k="0">' + BAS + "</p>" : "") + V.map((_, i) => '<p class="q" data-k="' + (i + 1) + '">' + verseHTML(i + 1) + "</p>").join("");
+  const times = st.rtimes;
+  try {
+    for (let t = 1; times === 0 || t <= times; t++) {
+      $("rStep").textContent = times === 0 ? "مرة " + t : t + " من " + times;
+      for (let k = st.basmala ? 0 : 1; k <= N; k++) {
+        list.querySelectorAll("p").forEach(p => p.classList.toggle("on", +p.dataset.k === k));
+        const el = list.querySelector('[data-k="' + k + '"]'); if (el) el.scrollIntoView({block: "center", behavior: "smooth"});
+        await play(k, id, bar);
+        if (st.pause && k > 0) { $("rPill").textContent = "دورك"; $("rPill").className = "pill turn"; bar.style.background = "var(--coral)"; await sleep(lengthOf(k) * 1.15 + 900, id, bar); $("rPill").textContent = "نقرأ السورة كاملة"; $("rPill").className = "pill link"; bar.style.background = "var(--sun)"; }
+      }
+    }
+    list.querySelectorAll("p").forEach(p => p.classList.remove("on"));
+  } catch (e) { if (e !== STOP) throw e; }
+}
+const TIMES = [1, 3, 0];
+const timesLabel = () => st.rtimes === 0 ? "بدون توقف" : st.rtimes === 1 ? "مرة واحدة" : st.rtimes + " مرات";
+$("bReview").addEventListener("click", () => { $("rTimes").textContent = timesLabel(); review(); });
+$("rPause").addEventListener("click", () => setPause(!paused, $("rPause")));
+$("rRestart").addEventListener("click", review);
+$("rTimes").addEventListener("click", () => { st.rtimes = TIMES[(TIMES.indexOf(st.rtimes) + 1) % TIMES.length]; save(); $("rTimes").textContent = timesLabel(); review(); });
+
+/* ---------- self test ---------- */
+let marks = [];
+function test() {
+  stopAll(); show("test"); marks = Array(N).fill(null); $("tScore").classList.add("hidden");
+  $("tList").innerHTML = V.map((v, i) => '<p data-i="' + i + '"><span class="mark">الآية ' + (i + 1) + '</span><span class="hint hidden">' + v.split(" ")[0] + ' ...</span><span class="q cover">' + verseHTML(i + 1) + '</span><span class="row"><button data-a="hint">أول كلمة</button><button data-a="show">أظهري</button><button data-a="hear">اسمعي</button></span><span class="row hidden"><button class="no" data-a="no">ليس بعد</button><button class="ok" data-a="ok">صحيح!</button></span></p>').join("");
+}
+$("tList").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const p = b.closest("p"), i = +p.dataset.i, a = b.dataset.a, rows = p.querySelectorAll(".row");
+  if (a === "hint") p.querySelector(".hint").classList.remove("hidden");
+  if (a === "show") { p.querySelector(".q").classList.remove("cover"); rows[1].classList.remove("hidden"); }
+  if (a === "hear") { stopAll(); play(i + 1, run).catch(() => {}); }
+  if (a === "ok" || a === "no") {
+    marks[i] = a === "ok"; rows[1].innerHTML = '<span class="mark">' + (a === "ok" ? "أحسنتِ!" : "نراجعها مرة أخرى") + "</span>";
+    if (a === "ok") { st.learned[i] = true; save(); }
+    if (marks.every(m => m !== null)) { const s = marks.filter(Boolean).length; $("tScore").textContent = "النتيجة: " + s + " من " + N + (s === N ? " — ممتاز يا هاجر!" : ""); $("tScore").classList.remove("hidden"); if (s === N) burst(); }
+  }
+});
+$("bTest").addEventListener("click", test);
+
+/* ---------- setup ---------- */
+function drawFiles() {
+  $("sFiles").innerHTML = KEYS.map(k => '<div><span>' + (k === 0 ? "Basmala" : "Verset " + k) + '</span>' + (ready[k] ? '<span class="ok">✓ ' + (durs[k] ? durs[k].toFixed(1) + " s" : "") + '</span>' : '<span class="miss">' + (preparing ? "téléchargement…" : "pas encore") + '</span>') + '<button class="small" data-t="' + k + '">▶</button></div>').join("");
+}
+$("sFiles").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (b) { stopAll(); play(+b.dataset.t, run).catch(() => {}); } });
+$("sReps").addEventListener("change", e => { st.reps = +e.target.value; save(); });
+$("sPause").addEventListener("change", e => { st.pause = e.target.checked; save(); });
+$("sBasmala").addEventListener("change", e => { st.basmala = e.target.checked; save(); });
+$("sClear").addEventListener("click", async () => { try { await caches.delete(ACACHE); } catch (e) {} KEYS.forEach(k => { delete ready[k]; delete durs[k]; urls[k] = remote(k); }); $("sMsg").textContent = "Téléchargement relancé."; prepare(); });
+$("sReset").addEventListener("click", () => { st.learned = Array(N).fill(false); save(); $("sMsg").textContent = "Étoiles remises à zéro."; refresh(); });
+const toSetup = () => { stopAll(); show("setup"); drawFiles(); };
+$("goSetup2").addEventListener("click", toSetup);
+addEventListener("online", prepare);
+
+function burst() {
+  const b = $("burst"); b.innerHTML = "";
+  const cs = ["#ffd23f", "#ff6b6b", "#22b573", "#ffffff"];
+  for (let i = 0; i < 26; i++) { const s = document.createElement("span"); s.innerHTML = STAR; s.style.left = Math.random() * 100 + "%"; s.style.color = cs[i % 4]; s.style.animationDelay = Math.random() * .6 + "s"; b.appendChild(s); }
+  setTimeout(() => b.innerHTML = "", 2600);
+}
+
+$("lPause").innerHTML = PAUSE + "توقّف"; $("rPause").innerHTML = PAUSE + "توقّف";
+refresh(); prepare();
+}
+</script>
+</body>
+</html>
