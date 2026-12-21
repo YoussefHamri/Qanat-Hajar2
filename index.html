@@ -220,7 +220,7 @@ header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
 {
 const DATA = {"b": "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ", "v": ["وَيۡلٞ لِّكُلِّ هُمَزَةٖ لُّمَزَةٍ", "ٱلَّذِي جَمَعَ مَالٗا وَعَدَّدَهُۥ", "يَحۡسَبُ أَنَّ مَالَهُۥٓ أَخۡلَدَهُۥ", "كَلَّاۖ لَيُنۢبَذَنَّ فِي ٱلۡحُطَمَةِ", "وَمَآ أَدۡرَىٰكَ مَا ٱلۡحُطَمَةُ", "نَارُ ٱللَّهِ ٱلۡمُوقَدَةُ", "ٱلَّتِي تَطَّلِعُ عَلَى ٱلۡأَفۡـِٔدَةِ", "إِنَّهَا عَلَيۡهِم مُّؤۡصَدَةٞ", "فِي عَمَدٖ مُّمَدَّدَةِۭ"]};
 const V = DATA.v, BAS = DATA.b, N = V.length;
-const VERSION = "21/12 09:00";
+const VERSION = "21/12 n°2";
 const PLAIN = [["ويل","لكل","همزة","لمزة"],["الذي","جمع","مالا","وعدده"],["يحسب","أن","ماله","أخلده"],["كلا","لينبذن","في","الحطمة"],["وما","أدراك","ما","الحطمة"],["نار","الله","الموقدة"],["التي","تطلع","على","الأفئدة"],["إنها","عليهم","مؤصدة"],["في","عمد","ممددة"]];
 const SRC = "https://everyayah.com/data/Husary_128kbps/";
 const $ = id => document.getElementById(id);
@@ -447,21 +447,25 @@ function startListen(byTap) {
 }
 function stopRec() { live = false; clearInterval(ticker); ticker = null; if (rec) { try { rec.onend = null; rec.abort(); } catch (e) {} } rec = null; $("cMic").classList.remove("listening"); $("cMicTxt").textContent = "ابدئي"; }
 // follow heard words from startPos; returns how far she got and the first mistake
-function follow(words) {
-  let i = startPos, err = null;
-  for (const w of words) {
-    const h = norm(w); if (!h) continue;
-    if (i < E.length && same(E[i], h)) { i++; continue; }
-    if (i > startPos && same(E[i - 1], h)) continue;          // said the same word twice
-    if (same(E[startPos], h)) { i = startPos + 1; continue; }  // started the verse again
-    if (i >= E.length) continue;                               // extra words after the end
-    err = {at: i, type: i + 1 < E.length && same(E[i + 1], h) ? "skip" : "bad"}; break;
+function follow(words, final) {
+  // Chrome may cut one word in two (لينبذن → لا ينبذن) or glue two words: compare pairs too
+  const H = words.map(norm).filter(Boolean); let i = startPos, j = 0, err = null;
+  while (j < H.length) {
+    const h = H[j], h2 = j + 1 < H.length ? h + H[j + 1] : null;
+    if (i < E.length && same(E[i], h)) { i++; j++; continue; }
+    if (i < E.length && h2 && same(E[i], h2)) { i++; j += 2; continue; }
+    if (i + 1 < E.length && same(E[i] + E[i + 1], h)) { i += 2; j++; continue; }
+    if (i > startPos && same(E[i - 1], h)) { j++; continue; }          // said the same word twice
+    if (same(E[startPos], h)) { i = startPos + 1; j++; continue; }       // started the verse again
+    if (i >= E.length) { j++; continue; }                                // extra words after the end
+    // a mismatch on the very last word heard may be half a word (لا … ينبذن): wait a little before correcting
+    err = {at: i, type: i + 1 < E.length && same(E[i + 1], h) ? "skip" : "bad", tentative: j === H.length - 1}; break;
   }
   return {i, err};
 }
-function best(cands) { // Chrome on Android may repeat earlier text; keep the reading that fits best
+function best(cands, final) { // Chrome on Android may repeat earlier text; keep the reading that fits best
   let r = null;
-  for (const c of cands) { const f = follow(c); if (!r || (!f.err && r.err) || ((!f.err) === (!r.err) && f.i > r.i)) r = f; }
+  for (const c of cands) { const f = follow(c, final); if (!r || (!f.err && r.err) || ((!f.err) === (!r.err) && f.i > r.i)) r = f; }
   return r || {i: startPos, err: null};
 }
 let noPhrases = false, byTapStart = false, quickFails = 0, recErr = "";
@@ -510,25 +514,25 @@ function openRec() {
       return;
     }
     let bi = 0, bb = null;
-    sessCands.forEach((c, j) => { const f = follow(committed.concat(c)); if (!bb || (!f.err && bb.err) || ((!f.err) === (!bb.err) && f.i > bb.i)) { bb = f; bi = j; } });
+    sessCands.forEach((c, j) => { const f = follow(committed.concat(c), true); if (!bb || (!f.err && bb.err) || ((!f.err) === (!bb.err) && f.i > bb.i)) { bb = f; bi = j; } });
     committed = committed.concat(sessCands[bi] || []);
     setTimeout(openRec, 350);
   };
   try { r.start(); } catch (e) { noPhrases = true; setTimeout(openRec, 400); }
 }
 function update(final) {
-  const r = best(sessCands.map(c => committed.concat(c)));
+  const r = best(sessCands.map(c => committed.concat(c)), final);
   if (r.i > pos) { for (let k = pos; k < r.i; k++) wm[k] = "ok"; pos = r.i; lastMove = Date.now(); }
   if (pos >= E.length) { finishVerse(); return; }
   if (r.err) {
     const key = r.err.at + r.err.type;
-    if (final) intervene(r.err.at, "bad");
+    if (final && !r.err.tentative) intervene(r.err.at, "bad");
     else if (!pending || pending.key !== key) pending = {key, at: r.err.at, t: Date.now()};
   } else pending = null;
 }
 function tick() {
   if (!live) return;
-  if (pending && Date.now() - pending.t > 1500) { intervene(pending.at, "bad"); return; }
+  if (pending && Date.now() - pending.t > 2000) { intervene(pending.at, "bad"); return; }
   const now = Date.now(), quiet = now - Math.max(lastMove, lastResult);
   // a block = nothing new from Chrome for 4 s (7 s before she starts), or no progress at all for 10 s
   const w = (st.wait || 4) * 1000;
@@ -541,7 +545,14 @@ function intervene(at, kind) {
   $("cPill").className = "pill turn"; $("cPill").textContent = kind === "miss" ? "توقّفتِ هنا" : "انتبهي هنا";
   $("cMsg").textContent = "انتبهي إلى الكلمة الملوّنة. نسمع الآية ثم تعيدينها كاملة";
   $("cHeard").textContent = "سمع Chrome: «" + (lastHeard || "لا شيء") + "» — الكلمة المنتظرة: «" + norm(vwords(recN)[at] || "") + "»";
-  const id = run; encourage().then(() => new Promise(r => setTimeout(r, 1200))).then(() => { if (id === run && !$("recite").classList.contains("hidden")) cycle(); });
+  const id = run;
+  if (recTries >= 3) { // no endless loop: let her (or Papa) choose
+    recTries = 0;
+    encourage();
+    $("cMsg").textContent = "نرتاح قليلاً. اضغطي «سمّعي الآن» لتحاولي، أو «اسمعي الآية»، أو «التالي»";
+    $("cMicTxt").textContent = "سمّعي الآن"; return;
+  }
+  encourage().then(() => new Promise(r => setTimeout(r, 1200))).then(() => { if (id === run && !$("recite").classList.contains("hidden")) cycle(); });
 }
 function finishVerse() {
   stopRec(); drawVerse(recN, E.map(() => "ok")); $("cText").classList.remove("cover");
