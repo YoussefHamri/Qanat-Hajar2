@@ -201,6 +201,9 @@ header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
     <label><input type="checkbox" id="sBasmala"> Réciter la basmala au début</label>
     <label>Temps d'arrêt avant que l'app l'aide :
       <select id="sWait"><option value="3">3 s</option><option value="4">4 s</option><option value="6">6 s</option><option value="8">8 s</option></select></label>
+    <h2 style="margin-top:14px">Votre voix pour les encouragements</h2>
+    <p class="note">La voix de synthèse du téléphone prononce mal l'arabe. Enregistrez quelques phrases avec votre voix : l'app les utilisera à la place (gardées sur ce téléphone). Touchez ● pour enregistrer, puis ■ pour arrêter.</p>
+    <div class="files" id="sVoice"></div>
     <h2 style="margin-top:14px">Suivi de Hajar</h2>
     <div class="files" id="sLog"></div>
     <p class="note" id="sWake"></p>
@@ -217,7 +220,8 @@ header{display:flex;flex-direction:column;align-items:center;padding-top:6px}
 {
 const DATA = {"b": "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ", "v": ["وَيۡلٞ لِّكُلِّ هُمَزَةٖ لُّمَزَةٍ", "ٱلَّذِي جَمَعَ مَالٗا وَعَدَّدَهُۥ", "يَحۡسَبُ أَنَّ مَالَهُۥٓ أَخۡلَدَهُۥ", "كَلَّاۖ لَيُنۢبَذَنَّ فِي ٱلۡحُطَمَةِ", "وَمَآ أَدۡرَىٰكَ مَا ٱلۡحُطَمَةُ", "نَارُ ٱللَّهِ ٱلۡمُوقَدَةُ", "ٱلَّتِي تَطَّلِعُ عَلَى ٱلۡأَفۡـِٔدَةِ", "إِنَّهَا عَلَيۡهِم مُّؤۡصَدَةٞ", "فِي عَمَدٖ مُّمَدَّدَةِۭ"]};
 const V = DATA.v, BAS = DATA.b, N = V.length;
-const VERSION = "20/12 23:00";
+const VERSION = "21/12 09:00";
+const PLAIN = [["ويل","لكل","همزة","لمزة"],["الذي","جمع","مالا","وعدده"],["يحسب","أن","ماله","أخلده"],["كلا","لينبذن","في","الحطمة"],["وما","أدراك","ما","الحطمة"],["نار","الله","الموقدة"],["التي","تطلع","على","الأفئدة"],["إنها","عليهم","مؤصدة"],["في","عمد","ممددة"]];
 const SRC = "https://everyayah.com/data/Husary_128kbps/";
 const $ = id => document.getElementById(id);
 const PLAY = '<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>';
@@ -460,7 +464,7 @@ function best(cands) { // Chrome on Android may repeat earlier text; keep the re
   for (const c of cands) { const f = follow(c); if (!r || (!f.err && r.err) || ((!f.err) === (!r.err) && f.i > r.i)) r = f; }
   return r || {i: startPos, err: null};
 }
-let byTapStart = false, quickFails = 0, recErr = "";
+let noPhrases = false, byTapStart = false, quickFails = 0, recErr = "";
 function diag(t) { $("cDiag").textContent = t || ""; $("cDiag").classList.toggle("hidden", !t); }
 function needTap(msg) { stopRec(); $("cPill").className = "pill turn"; $("cPill").textContent = "دورك"; $("cMsg").textContent = msg; $("cMicTxt").textContent = "سمّعي الآن"; }
 function startRec(byTap) {
@@ -474,7 +478,8 @@ function startRec(byTap) {
 }
 function openRec() {
   if (!live) return;
-  const r = new SR(); rec = r; r.lang = "ar-SA"; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+  const r = new SR(); rec = r; r.lang = "ar-SA"; r.interimResults = true; r.continuous = true; r.maxAlternatives = 3;
+  if (window.SpeechRecognitionPhrase && !noPhrases) { try { r.phrases = PLAIN.flat().concat(PLAIN.map(v => v.join(" "))).map(w => new SpeechRecognitionPhrase(w, w.includes(" ") ? 3 : 2)); } catch (e) {} }
   sessCands = [[]]; const startedAt = Date.now(); let got = false;
   r.onresult = e => {
     if (r !== rec || !live) return;
@@ -482,11 +487,14 @@ function openRec() {
     for (let j = 0; j < e.results.length; j++) { const t = e.results[j][0].transcript.trim(); parts.push(t); all.push(t); if (!e.results[j].isFinal) fin = false; }
     const joined = all.join(" ").split(/\s+/).filter(Boolean), lastOnly = (parts[parts.length - 1] || "").split(/\s+/).filter(Boolean);
     sessCands = [joined, lastOnly];
+    const lr = e.results[e.results.length - 1], before = all.slice(0, -1).join(" ");
+    for (let a = 1; a < lr.length; a++) { const alt = lr[a].transcript.trim(); sessCands.push((before + " " + alt).split(/\s+/).filter(Boolean), alt.split(/\s+/).filter(Boolean)); }
     $("cHeard").textContent = "سمع Chrome: " + all.join(" "); lastHeard = all.join(" ");
     got = true; quickFails = 0; heardAny = true; lastResult = Date.now(); update(fin);
   };
   r.onerror = e => {
     if (r !== rec) return; recErr = e.error || "";
+    if (e.error === "phrases-not-supported") { noPhrases = true; return; }
     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
       if (!byTapStart) { needTap("اضغطي على الزر الأصفر ثم سمّعي"); diag("Chrome n'a pas laissé le micro s'ouvrir tout seul : il faut toucher « سمّعي الآن »."); }
       else { needTap("الميكروفون مغلق. اطلبي من بابا"); diag("Micro refusé pour ce site. Dans Chrome : touchez l'icône à gauche de l'adresse → Autorisations → Micro → Autoriser, puis rechargez la page."); }
@@ -506,7 +514,7 @@ function openRec() {
     committed = committed.concat(sessCands[bi] || []);
     setTimeout(openRec, 350);
   };
-  try { r.start(); } catch (e) { setTimeout(openRec, 400); }
+  try { r.start(); } catch (e) { noPhrases = true; setTimeout(openRec, 400); }
 }
 function update(final) {
   const r = best(sessCands.map(c => committed.concat(c)));
@@ -590,6 +598,30 @@ $("sPause").addEventListener("change", e => { st.pause = e.target.checked; save(
 $("sBasmala").addEventListener("change", e => { st.basmala = e.target.checked; save(); });
 $("sWait").addEventListener("change", e => { st.wait = +e.target.value; save(); });
 function logV(k, field) { st.log = st.log || {}; const L = st.log[k] = st.log[k] || {ok: 0, fix: 0, last: ""}; L[field]++; const d = new Date(); L.last = d.getDate() + "/" + (d.getMonth() + 1) + " " + String(d.getHours()).padStart(2, "0") + "h" + String(d.getMinutes()).padStart(2, "0"); save(); }
+let mrec = null, mkey = "";
+function drawVoice() {
+  const row = (kind, ph, i) => { const k = kind + i, on = mkey === k;
+    return '<div><span dir="rtl">' + ph.t + '</span><span>' + (voices[k] ? '<span class="ok">✓</span> <button class="small" data-vp="' + k + '">▶</button> <button class="small" data-vd="' + k + '">✕</button> ' : "") + '<button class="small" data-vr="' + k + '">' + (on ? "■" : "●") + "</button></span></div>"; };
+  $("sVoice").innerHTML = PRAISE.map((ph, i) => row("p", ph, i)).join("") + SOFT.map((ph, i) => row("s", ph, i)).join("");
+}
+$("sVoice") && document.addEventListener("click", async e => {
+  const b = e.target.closest("#sVoice button"); if (!b) return;
+  if (b.dataset.vp) { va.src = voices[b.dataset.vp]; va.play().catch(() => {}); }
+  if (b.dataset.vd) { const k = b.dataset.vd; try { await vTx("readwrite", st => st.delete(k)); } catch (e) {} URL.revokeObjectURL(voices[k]); delete voices[k]; drawVoice(); }
+  if (b.dataset.vr) {
+    const k = b.dataset.vr;
+    if (mrec && mkey === k) { mrec.stop(); return; }
+    if (mrec) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+      const chunks = []; mrec = new MediaRecorder(stream); mkey = k;
+      mrec.ondataavailable = ev => chunks.push(ev.data);
+      mrec.onstop = async () => { stream.getTracks().forEach(t => t.stop()); const blob = new Blob(chunks, {type: mrec.mimeType || "audio/webm"}); mrec = null; mkey = "";
+        try { await vTx("readwrite", st => st.put(blob, k)); } catch (e) {} if (voices[k]) URL.revokeObjectURL(voices[k]); voices[k] = URL.createObjectURL(blob); drawVoice(); };
+      mrec.start(); drawVoice(); setTimeout(() => { if (mrec && mkey === k) mrec.stop(); }, 8000);
+    } catch (err) { $("sMsg").textContent = "Micro indisponible pour l'enregistrement : autorisez le micro pour ce site dans Chrome."; }
+  }
+});
 function drawLog() {
   const L = st.log || {};
   $("sLog").innerHTML = V.map((_, i) => { const r = L[i + 1]; return "<div><span>Verset " + (i + 1) + " " + (st.learned[i] ? "★" : "☆") + "</span><span>" + (r ? r.ok + " réussi(s), " + r.fix + " correction(s), dernier essai " + r.last : "pas encore récité") + "</span></div>"; }).join("");
@@ -597,13 +629,25 @@ function drawLog() {
 }
 $("sClear").addEventListener("click", async () => { try { await caches.delete(ACACHE); } catch (e) {} KEYS.forEach(k => { delete ready[k]; delete durs[k]; urls[k] = remote(k); }); $("sMsg").textContent = "Téléchargement relancé."; prepare(); });
 $("sReset").addEventListener("click", () => { st.learned = Array(N).fill(false); save(); $("sMsg").textContent = "Étoiles remises à zéro."; refresh(); });
-const toSetup = () => { stopAll(); show("setup"); drawFiles(); drawLog(); $("sWait").value = String(st.wait || 4); };
+const toSetup = () => { stopAll(); show("setup"); drawFiles(); drawLog(); drawVoice(); $("sWait").value = String(st.wait || 4); };
 $("goSetup2").addEventListener("click", toSetup);
 addEventListener("online", prepare);
 
 /* ---------- spoken encouragement and balloons ---------- */
-const PRAISE = ["أَحْسَنْتِ يا هاجَر!", "جَيِّدٌ جِدًّا!", "هذا رائِعٌ يا جَميلَة!", "أَنْتِ بَطَلَة يا هاجَر!", "مُمْتازٌ يا هاجَر!", "عَمَلٌ رائِعٌ جِدًّا!", "رائِعٌ، اسْتَمِرّي!", "أَحْسَنْتِ، صَوْتُكِ جَميل!"];
-const SOFT = ["لا بَأْس، نُحاوِلُ مَرَّةً أُخْرى", "قَريبٌ جِدًّا، اسْمَعي ثُمَّ أَعيدي", "أَنْتِ قادِرَة، هَيّا نُعيد"];
+// t = what is shown, s = what the voice says: pausal form (waqf), no case ending at the end of a word group
+const PRAISE = [
+  {t: "أحسنتِ يا هاجر!", s: "أَحْسَنْتِ يا هاجَرْ"},
+  {t: "جيّد جداً!", s: "جَيِّدْ جِدّا"},
+  {t: "هذا رائع يا جميلة!", s: "هذا رائِعْ يا جَميلَهْ"},
+  {t: "أنتِ بطلة يا هاجر!", s: "أَنْتِ بَطَلَهْ يا هاجَرْ"},
+  {t: "ممتاز يا هاجر!", s: "مُمْتازْ يا هاجَرْ"},
+  {t: "عمل رائع جداً!", s: "عَمَلْ رائِعْ جِدّا"},
+  {t: "رائع، استمرّي!", s: "رائِعْ. اسْتَمِرّي"},
+  {t: "أحسنتِ، صوتكِ جميل!", s: "أَحْسَنْتِ. صَوْتُكِ جَميلْ"}];
+const SOFT = [
+  {t: "لا بأس، نحاول مرة أخرى", s: "لا بَأْسْ. نُحاوِلْ مَرَّةً أُخْرى"},
+  {t: "قريب جداً، اسمعي ثم أعيدي", s: "قَريبْ جِدّا. اسْمَعي ثُمَّ أَعيدي"},
+  {t: "أنتِ قادرة، هيّا نعيد", s: "أَنْتِ قادِرَهْ. هَيّا نُعيدْ"}];
 let lastP = -1, lastS = -1, arVoice = null;
 const pickFrom = (a, last) => { let i; do { i = Math.floor(Math.random() * a.length); } while (a.length > 1 && i === last); return i; };
 function pickVoice() { try { const vs = speechSynthesis.getVoices(); arVoice = vs.find(v => /^ar[-_]?(SA|EG|MA)?/i.test(v.lang) && /google/i.test(v.name)) || vs.find(v => /^ar/i.test(v.lang)) || null; } catch (e) {} }
@@ -613,7 +657,7 @@ function say(t) {
     try {
       if (!("speechSynthesis" in window)) return res();
       speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(t.replace(/[!،]/g, " "));
+      const u = new SpeechSynthesisUtterance(t);
       u.lang = arVoice ? arVoice.lang : "ar-SA"; if (arVoice) u.voice = arVoice; u.rate = 0.95; u.pitch = 1.15;
       const t0 = setTimeout(res, 4500); u.onend = u.onerror = () => { clearTimeout(t0); res(); };
       speechSynthesis.speak(u);
@@ -631,9 +675,9 @@ function popSound() {
 function celebrate(done) {
   stopAll();
   const ov = $("party"); ov.innerHTML = ""; ov.classList.remove("hidden");
-  lastP = pickFrom(PRAISE, lastP); const t = PRAISE[lastP];
-  const h = document.createElement("p"); h.className = "cheer"; h.textContent = t; ov.appendChild(h);
-  say(t); burst();
+  lastP = pickPhrase("p", PRAISE, lastP); const ph = PRAISE[lastP];
+  const h = document.createElement("p"); h.className = "cheer"; h.textContent = ph.t; ov.appendChild(h);
+  speak("p", lastP, ph); burst();
   const cols = ["#ff6b6b", "#ffd23f", "#22b573", "#ff9ff3", "#54a0ff", "#ff9f43", "#a29bfe"];
   let left = cols.length, fin = false, timer = null;
   const finish = () => { if (fin) return; fin = true; clearTimeout(timer); ov.classList.add("hidden"); ov.innerHTML = ""; if (done) done(); };
@@ -647,7 +691,25 @@ function celebrate(done) {
   const go = document.createElement("button"); go.className = "big sun go"; go.textContent = "تابعي"; go.addEventListener("click", finish); ov.appendChild(go);
   timer = setTimeout(finish, 15000);
 }
-function encourage() { lastS = pickFrom(SOFT, lastS); return say(SOFT[lastS]); }
+function encourage() { lastS = pickPhrase("s", SOFT, lastS); return speak("s", lastS, SOFT[lastS]); }
+/* parent's own voice for the encouragements (kept in this browser) */
+const voices = {}; // "p3" -> object URL
+let vdb = null;
+function vOpen() { return vdb ? Promise.resolve(vdb) : new Promise((res, rej) => { const r = indexedDB.open("qanat-hajar-voice", 1); r.onupgradeneeded = () => r.result.createObjectStore("v"); r.onsuccess = () => res(vdb = r.result); r.onerror = () => rej(r.error); }); }
+function vTx(mode, fn) { return vOpen().then(d => new Promise((res, rej) => { const t = d.transaction("v", mode); const q = fn(t.objectStore("v")); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); })); }
+async function vLoad() { try { const keys = await vTx("readonly", st => st.getAllKeys()); for (const k of keys) { const b = await vTx("readonly", st => st.get(k)); if (b) voices[k] = URL.createObjectURL(b); } } catch (e) {} }
+function pickPhrase(kind, list, last) { // if the parent recorded some phrases, use only those
+  const rec = list.map((_, i) => i).filter(i => voices[kind + i]);
+  if (!rec.length) return pickFrom(list, last);
+  let i; do { i = rec[Math.floor(Math.random() * rec.length)]; } while (rec.length > 1 && i === last); return i;
+}
+const va = new Audio();
+function speak(kind, i, ph) {
+  const url = voices[kind + i];
+  if (!url) return say(ph.s);
+  return new Promise(res => { try { speechSynthesis.cancel(); } catch (e) {} va.src = url; va.onended = va.onerror = () => res(); const t0 = setTimeout(res, 8000); va.play().then(() => {}).catch(() => { clearTimeout(t0); say(ph.s).then(res); }); });
+}
+vLoad();
 
 function burst() {
   const b = $("burst"); b.innerHTML = "";
